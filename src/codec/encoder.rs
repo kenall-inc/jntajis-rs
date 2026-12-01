@@ -428,8 +428,7 @@ impl Encoder {
                     scratch[scratch_len] = self.code_offset + info.jis.ten();
                     scratch_len += 1;
                 } else if info.tx_jis_len > 0 {
-                    for i in 0..info.tx_jis_len {
-                        let tx = info.tx_jis[i];
+                    for tx in &info.tx_jis[..info.tx_jis_len] {
                         scratch[scratch_len] = self.code_offset + tx.ku();
                         scratch_len += 1;
                         scratch[scratch_len] = self.code_offset + tx.ten();

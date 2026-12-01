@@ -193,33 +193,21 @@ impl Decoder {
                 }
 
                 // Mode-based filtering
-                match self.mode {
-                    ConversionMode::Jisx0208 => {
-                        if !mapping.class.is_jisx0208() {
-                            return (
-                                DecoderResult::Malformed {
-                                    len: 2,
-                                    position: src_pos - 2,
-                                },
-                                src_pos,
-                                dst_pos,
-                            );
-                        }
-                    }
-                    ConversionMode::Men1 => {
-                        // Only plane 1 — shift_offset must be 0
-                        if self.shift_offset != 0 {
-                            return (
-                                DecoderResult::Malformed {
-                                    len: 2,
-                                    position: src_pos - 2,
-                                },
-                                src_pos,
-                                dst_pos,
-                            );
-                        }
-                    }
-                    _ => {}
+                let rejected = match self.mode {
+                    ConversionMode::Jisx0208 => !mapping.class.is_jisx0208(),
+                    // Only plane 1 — shift_offset must be 0
+                    ConversionMode::Men1 => self.shift_offset != 0,
+                    _ => false,
+                };
+                if rejected {
+                    return (
+                        DecoderResult::Malformed {
+                            len: 2,
+                            position: src_pos - 2,
+                        },
+                        src_pos,
+                        dst_pos,
+                    );
                 }
 
                 // Encode Unicode codepoints as UTF-8.

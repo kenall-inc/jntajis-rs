@@ -318,6 +318,15 @@ mod tests {
     }
 
     #[test]
+    fn test_mj_shrink_candidates_last_mj_mapping() {
+        // 養󠄅 (U+990A U+E0105) is MJ068101, the last entry in the MJ table
+        let results: Vec<String> =
+            mj_shrink_candidates("\u{990a}\u{e0105}", MJShrinkSchemes::ALL).collect();
+
+        assert_eq!(results, vec!["\u{990a}".to_string()]);
+    }
+
+    #[test]
     fn test_mj_shrink_candidates_multiple_chars() {
         // Test with multiple characters
         let results: Vec<String> = mj_shrink_candidates("髙橋", MJShrinkSchemes::ALL).collect();

@@ -637,9 +637,14 @@ fn add_mj_mappings(cd: &mut inwire_models::ConversionData, mappings: Vec<MJMappi
 fn build_mj_reverse_mappings(cd: &mut inwire_models::ConversionData, gap_thr: u32) {
     let mut uni_to_mj_mappings: BTreeMap<u32, BTreeSet<MJCode>> = BTreeMap::new();
 
-    for i in 0..cd.mj_mappings.len() - 1 {
+    // the sentinel is not added until finalize(), so the last mapping spans to the end of the pool
+    for i in 0..cd.mj_mappings.len() {
         let m = &cd.mj_mappings[i];
-        let uivps = &cd.uivs_pool[m.v as usize..cd.mj_mappings[i + 1].v as usize];
+        let e = cd
+            .mj_mappings
+            .get(i + 1)
+            .map_or(cd.uivs_pool.len(), |n| n.v as usize);
+        let uivps = &cd.uivs_pool[m.v as usize..e];
         for uivp in uivps {
             uni_to_mj_mappings
                 .entry(uivp.u)

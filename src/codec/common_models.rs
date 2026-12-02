@@ -130,6 +130,9 @@ impl MJShrinkSchemes {
     /// All available schemes selected.
     pub const ALL: Self = Self(0x0F);
 
+    /// Not a scheme but a flag; see [`Self::with_variants`].
+    pub const INCLUDE_VARIANTS: u8 = 0x10;
+
     /// Create a new builder for combining schemes.
     ///
     /// # Examples
@@ -185,7 +188,34 @@ impl MJShrinkSchemes {
 
     /// Check if no schemes are selected.
     pub const fn is_empty(self) -> bool {
-        self.0 == 0
+        self.0 & 0x0F == 0
+    }
+
+    /// Take the shrink mappings of the variant glyphs into account as well.
+    ///
+    /// A character without a variation selector normally stands for its canonical MJ glyph
+    /// alone (the one whose 実装したUCS is that character). With this flag, the shrink mappings
+    /// of all the MJ glyphs that correspond to the character are taken into account as well.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use jntajis::codec::mj_shrink::{MJShrinkScheme, MJShrinkSchemes, mj_shrink_candidates};
+    ///
+    /// let family = MJShrinkSchemes::builder().with(MJShrinkScheme::MOJFamilyRegisterActRelatedNotice);
+    /// assert_eq!(mj_shrink_candidates("寿", family).collect::<Vec<_>>(), ["寿"]);
+    /// assert_eq!(
+    ///     mj_shrink_candidates("寿", family.with_variants()).collect::<Vec<_>>(),
+    ///     ["壽", "寿"]
+    /// );
+    /// ```
+    pub const fn with_variants(self) -> Self {
+        Self(self.0 | Self::INCLUDE_VARIANTS)
+    }
+
+    /// Check if the shrink mappings of the variant glyphs are taken into account.
+    pub const fn includes_variants(self) -> bool {
+        (self.0 & Self::INCLUDE_VARIANTS) != 0
     }
 }
 

@@ -25,6 +25,8 @@ pub struct URangeToJISMapping {
 pub struct MJMapping {
     /// MJ code identifier.
     pub mj: MJCode,
+    /// Implemented UCS (実装したUCS), i.e. the codepoint that stands for this glyph alone.
+    pub iu: Option<u32>,
     /// Index into the UIVS pool.
     pub v: u32,
 }
@@ -139,6 +141,7 @@ impl ConversionData {
         });
         self.mj_mappings.push(MJMapping {
             mj: MJCode::INVALID,
+            iu: None,
             v: self
                 .uivs_pool
                 .len()

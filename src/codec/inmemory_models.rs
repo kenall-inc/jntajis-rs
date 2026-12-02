@@ -32,6 +32,7 @@ impl URangeToJISMapping {
 #[derive(Clone, Debug)]
 pub struct MJMapping {
     pub(crate) mj: MJCode,
+    pub(crate) iu: Option<u32>,
     pub(crate) v: NonNull<[UIVSPair]>,
 }
 
@@ -39,6 +40,11 @@ impl MJMapping {
     /// Returns the MJ code for this mapping.
     pub fn mj(&self) -> MJCode {
         self.mj
+    }
+
+    /// Returns the implemented UCS (実装したUCS), i.e. the codepoint that stands for this glyph alone.
+    pub fn iu(&self) -> Option<u32> {
+        self.iu
     }
 
     /// Returns the Unicode+IVS pairs associated with this MJ code.
@@ -186,6 +192,7 @@ impl From<super::inwire_models::ConversionData> for Box<ConversionData> {
                 let m = &data.mj_mappings[i];
                 mj_mappings.push(MJMapping {
                     mj: m.mj,
+                    iu: m.iu,
                     v: NonNull::from(&s.uivs_pool[to_usize_range(m.v..data.mj_mappings[i + 1].v)]),
                 });
             }

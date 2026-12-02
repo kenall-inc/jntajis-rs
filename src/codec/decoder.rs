@@ -166,13 +166,16 @@ impl Decoder {
                 let c0 = (first - off - 1) as u16;
                 let c1 = (b - off - 1) as u16;
                 let jis_index = self.shift_offset + c0 * 94 + c1;
+                // The first byte may have been fed in the previous call, in which
+                // case the pair is reported at the start of this one.
+                let pair_start = src_pos.saturating_sub(1);
                 src_pos += 1;
 
                 if jis_index as usize >= self.data.jnta_mappings.len() {
                     return (
                         DecoderResult::Malformed {
                             len: 2,
-                            position: src_pos - 2,
+                            position: pair_start,
                         },
                         src_pos,
                         dst_pos,
@@ -185,7 +188,7 @@ impl Decoder {
                     return (
                         DecoderResult::Malformed {
                             len: 2,
-                            position: src_pos - 2,
+                            position: pair_start,
                         },
                         src_pos,
                         dst_pos,
@@ -203,7 +206,7 @@ impl Decoder {
                     return (
                         DecoderResult::Malformed {
                             len: 2,
-                            position: src_pos - 2,
+                            position: pair_start,
                         },
                         src_pos,
                         dst_pos,
@@ -483,6 +486,34 @@ mod tests {
         let (dr, _, dw) = decoder.decode_to_utf8_without_replacement(encoded, &mut decoded, true);
         assert_eq!(dr, DecoderResult::InputEmpty);
         assert_eq!(std::str::from_utf8(&decoded[..dw]).unwrap(), "高");
+    }
+
+    #[test]
+    fn test_decoder_malformed_pair_split_across_calls() {
+        // The first byte of each pair is fed in one call and the second in the
+        // next; the pair is then reported at the start of the second call.
+        for (mode, pair) in [
+            // 1-2-17 is reserved
+            (ConversionMode::Siso, [0x22, 0x31]),
+            // 1-2-15 is not part of JIS X 0208
+            (ConversionMode::Jisx0208, [0x22, 0x2f]),
+        ] {
+            let mut decoder = Decoder::new(mode, 0x20);
+            let mut decoded = [0u8; 16];
+            let (dr1, read1, _) =
+                decoder.decode_to_utf8_without_replacement(&pair[..1], &mut decoded, false);
+            assert_eq!(dr1, DecoderResult::InputEmpty);
+            assert_eq!(read1, 1);
+            let (dr2, _, _) =
+                decoder.decode_to_utf8_without_replacement(&pair[1..], &mut decoded, true);
+            assert_eq!(
+                dr2,
+                DecoderResult::Malformed {
+                    len: 2,
+                    position: 0
+                }
+            );
+        }
     }
 
     #[test]

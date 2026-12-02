@@ -3,6 +3,7 @@
 //! These types are serialized with `rkyv` and stored in `generated.bin`.
 //! They are converted to in-memory models at load time.
 
+use std::num::NonZeroU32;
 use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
@@ -26,7 +27,8 @@ pub struct MJMapping {
     /// MJ code identifier.
     pub mj: MJCode,
     /// Implemented UCS (実装したUCS), i.e. the codepoint that stands for this glyph alone.
-    pub iu: Option<u32>,
+    #[rkyv(with = rkyv::with::Niche)]
+    pub iu: Option<NonZeroU32>,
     /// Index into the UIVS pool.
     pub v: u32,
 }

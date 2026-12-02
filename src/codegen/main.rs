@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
 use std::io::BufReader;
+use std::num::NonZeroU32;
 
 use lazy_static::lazy_static;
 use serde::Deserialize;
@@ -340,7 +341,7 @@ static MJ_FIELDS: &[&str] = &[
 struct MJMapping {
     mj: MJCode,
     /// 実装したUCS
-    iu: Option<u32>,
+    iu: Option<NonZeroU32>,
     v: BTreeSet<UIVSPair>,
 }
 
@@ -396,7 +397,7 @@ fn read_mj_excel_file(f: impl AsRef<std::path::Path>) -> Result<Vec<MJMapping>, 
         if !row[4].is_empty() {
             if let Ok(u) = parse_uni_repr(row[4]) {
                 uivps.insert(UIVSPair { u, s: None });
-                iu = Some(u);
+                iu = NonZeroU32::new(u);
             }
         }
 

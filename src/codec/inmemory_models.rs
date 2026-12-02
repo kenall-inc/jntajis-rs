@@ -1,3 +1,4 @@
+use std::num::NonZeroU32;
 use std::pin::Pin;
 use std::ptr::NonNull;
 
@@ -32,7 +33,7 @@ impl URangeToJISMapping {
 #[derive(Clone, Debug)]
 pub struct MJMapping {
     pub(crate) mj: MJCode,
-    pub(crate) iu: Option<u32>,
+    pub(crate) iu: Option<NonZeroU32>,
     pub(crate) v: NonNull<[UIVSPair]>,
 }
 
@@ -44,7 +45,7 @@ impl MJMapping {
 
     /// Returns the implemented UCS (実装したUCS), i.e. the codepoint that stands for this glyph alone.
     pub fn iu(&self) -> Option<u32> {
-        self.iu
+        self.iu.map(NonZeroU32::get)
     }
 
     /// Returns the Unicode+IVS pairs associated with this MJ code.

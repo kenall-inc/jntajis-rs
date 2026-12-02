@@ -339,6 +339,8 @@ static MJ_FIELDS: &[&str] = &[
 
 struct MJMapping {
     mj: MJCode,
+    /// 実装したUCS
+    iu: Option<u32>,
     v: BTreeSet<UIVSPair>,
 }
 
@@ -390,9 +392,11 @@ fn read_mj_excel_file(f: impl AsRef<std::path::Path>) -> Result<Vec<MJMapping>, 
         uivps.insert(UIVSPair { u, s: None });
 
         // Parse implemented UCS
+        let mut iu = None;
         if !row[4].is_empty() {
-            if let Ok(iu) = parse_uni_repr(row[4]) {
-                uivps.insert(UIVSPair { u: iu, s: None });
+            if let Ok(u) = parse_uni_repr(row[4]) {
+                uivps.insert(UIVSPair { u, s: None });
+                iu = Some(u);
             }
         }
 
@@ -430,7 +434,7 @@ fn read_mj_excel_file(f: impl AsRef<std::path::Path>) -> Result<Vec<MJMapping>, 
             }
         }
 
-        mappings.push(MJMapping { mj, v: uivps });
+        mappings.push(MJMapping { mj, iu, v: uivps });
     }
 
     Ok(mappings)
@@ -628,6 +632,7 @@ fn add_mj_mappings(cd: &mut inwire_models::ConversionData, mappings: Vec<MJMappi
         let r = cd.add_uivs_pool(m.v);
         mj_mappings.push(inwire_models::MJMapping {
             mj: m.mj,
+            iu: m.iu,
             v: r.start,
         });
     }

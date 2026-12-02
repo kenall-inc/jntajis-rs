@@ -75,6 +75,17 @@ let combined = MJShrinkSchemes::builder()
     .with(MJShrinkScheme::MOJNotice582);
 ```
 
+Several MJ glyphs can share a code point, but a character without a variation selector stands for one of them: the glyph whose 実装したUCS is that character. By default, only that glyph's shrink mappings are used. Some shrink mappings belong to the other variants alone; to take them into account as well, use `with_variants()`:
+
+```rust
+let family = MJShrinkSchemes::builder()
+    .with(MJShrinkScheme::MOJFamilyRegisterActRelatedNotice);
+mj_shrink_candidates("寿", family);                 // ["寿"]
+mj_shrink_candidates("寿", family.with_variants()); // ["壽", "寿"]
+```
+
+Data that went through a plain code point, such as names in a database, may have lost which glyph was meant. To match it against 戸籍 data, you probably want `with_variants()`.
+
 See `examples/mj_shrink_example.rs` for more detailed usage examples.
 
 ## Examples

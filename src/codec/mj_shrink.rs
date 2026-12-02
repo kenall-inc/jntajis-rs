@@ -110,6 +110,12 @@ impl MJShrinkCandidates {
                             }
                         }
                     }
+                    // Narrow down to the canonical glyph, if any
+                    if !self.schemes.includes_variants()
+                        && let Some(&mm) = collected_mappings.iter().find(|mm| mm.iu() == Some(u))
+                    {
+                        collected_mappings = vec![mm];
+                    }
                 }
             }
 
@@ -124,7 +130,7 @@ impl MJShrinkCandidates {
                     {
                         for &uu in sm.us.jis_incorporation_ucs_unification_rule() {
                             if uu == u && iv.is_none() {
-                                break;
+                                continue;
                             }
                             if !local_candidates.iter().any(|c| c.u == uu && c.s.is_none()) {
                                 local_candidates.push(UIVSPair { u: uu, s: None });
@@ -137,7 +143,7 @@ impl MJShrinkCandidates {
                     {
                         for &uu in sm.us.inference_by_reading_and_glyph() {
                             if uu == u && iv.is_none() {
-                                break;
+                                continue;
                             }
                             if !local_candidates.iter().any(|c| c.u == uu && c.s.is_none()) {
                                 local_candidates.push(UIVSPair { u: uu, s: None });
@@ -147,7 +153,7 @@ impl MJShrinkCandidates {
                     if self.schemes.contains(MJShrinkScheme::MOJNotice582) {
                         for &uu in sm.us.moj_notice_582() {
                             if uu == u && iv.is_none() {
-                                break;
+                                continue;
                             }
                             if !local_candidates.iter().any(|c| c.u == uu && c.s.is_none()) {
                                 local_candidates.push(UIVSPair { u: uu, s: None });
@@ -160,7 +166,7 @@ impl MJShrinkCandidates {
                     {
                         for &uu in sm.us.moj_family_register_act_related_notice() {
                             if uu == u && iv.is_none() {
-                                break;
+                                continue;
                             }
                             if !local_candidates.iter().any(|c| c.u == uu && c.s.is_none()) {
                                 local_candidates.push(UIVSPair { u: uu, s: None });
@@ -337,36 +343,66 @@ mod tests {
     }
 
     #[test]
-    fn test_mj_shrink_kiri_kou_scheme_separation() {
-        // 切 (U+5207) / 功 (U+529F) pair: should only appear together under scheme 4
-        // (MOJNotice582), not under scheme 8 (MOJFamilyRegisterActRelatedNotice).
+    fn test_mj_shrink_kiri_kou() {
         let scheme4 = MJShrinkSchemes::builder().with(MJShrinkScheme::MOJNotice582);
         let scheme8 =
             MJShrinkSchemes::builder().with(MJShrinkScheme::MOJFamilyRegisterActRelatedNotice);
 
-        let kiri_scheme4: Vec<String> = mj_shrink_candidates("切", scheme4).collect();
-        let kiri_scheme8: Vec<String> = mj_shrink_candidates("切", scheme8).collect();
-        let kou_scheme8: Vec<String> = mj_shrink_candidates("功", scheme8).collect();
+        // 切 (MJ007457) never maps to 功, while its variants (e.g. MJ007459) do
+        for schemes in [scheme4, scheme8] {
+            assert_eq!(
+                mj_shrink_candidates("切", schemes).collect::<Vec<_>>(),
+                ["切"]
+            );
+            assert_eq!(
+                mj_shrink_candidates("切", schemes.with_variants()).collect::<Vec<_>>(),
+                ["功", "切"]
+            );
+        }
+        // the variant glyph itself (切 + IVS E0102)
+        assert_eq!(
+            mj_shrink_candidates("切\u{e0102}", scheme8).collect::<Vec<_>>(),
+            ["切", "功"]
+        );
+        // 功 (MJ007627) maps to 切 by itself
+        assert_eq!(
+            mj_shrink_candidates("功", scheme8).collect::<Vec<_>>(),
+            ["切", "功"]
+        );
+    }
 
-        // Under scheme 4, 切 should map to both 切 and 功
-        assert!(
-            kiri_scheme4.iter().any(|s| s == "功"),
-            "切 should include 功 under scheme 4, got: {kiri_scheme4:?}"
-        );
-        // Under scheme 8, 切 should only return itself (no 功)
-        assert!(
-            !kiri_scheme8.iter().any(|s| s == "功"),
-            "切 should not include 功 under scheme 8, got: {kiri_scheme8:?}"
-        );
-        assert!(
-            kiri_scheme8.iter().any(|s| s == "切"),
-            "切 should include itself under scheme 8, got: {kiri_scheme8:?}"
-        );
-        // Under scheme 8, 功 should include 切 (the reverse mapping)
-        assert!(
-            kou_scheme8.iter().any(|s| s == "切"),
-            "功 should include 切 under scheme 8, got: {kou_scheme8:?}"
-        );
+    #[test]
+    fn test_mj_shrink_candidates_variants() {
+        let family =
+            MJShrinkSchemes::builder().with(MJShrinkScheme::MOJFamilyRegisterActRelatedNotice);
+        let cases: &[(&str, &[&str], &[&str])] = &[
+            // only the variant glyphs (not the canonical one) have shrink mappings
+            ("隹", &["隹"], &["佳", "隹"]),
+            ("藁", &["藁"], &["稿", "藁"]),
+            ("炁", &["炁"], &["気", "氣", "炁"]),
+            ("薼", &["薼"], &["蔯", "薼"]),
+            ("藡", &["藡"], &["荻", "藡"]),
+            ("蘐", &["蘐"], &["萱", "蘐"]),
+            ("蘗", &["蘗"], &["檗", "蘗"]),
+            ("韈", &["韈"], &["襪", "韈"]),
+            ("寿", &["寿"], &["壽", "寿"]),
+            // the canonical glyph has a shrink mapping of its own
+            ("蓱", &["萍", "蓱"], &["萍", "蓱"]),
+            // the shrink targets following the character itself are not dropped
+            ("夅", &["降", "夅"], &["降", "夅"]),
+        ];
+        for &(input, expected, expected_with_variants) in cases {
+            assert_eq!(
+                mj_shrink_candidates(input, family).collect::<Vec<_>>(),
+                expected,
+                "{input}"
+            );
+            assert_eq!(
+                mj_shrink_candidates(input, family.with_variants()).collect::<Vec<_>>(),
+                expected_with_variants,
+                "{input} with variants"
+            );
+        }
     }
 
     #[test]
